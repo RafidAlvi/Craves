@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CRAVES (ক্র্যাভস্) • Live Order Tracker | লাইভ অর্ডার</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&family=Baloo+Da+2:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase SDKs (Compat v10.12.0 matching craves-pos) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cravesRed: '#b91c1c',
+            cravesDarkRed: '#991b1b',
+            cravesCream: '#fdfbf7',
+            cravesSand: '#f3ede2',
+            cravesBrown: '#451a03',
+            cravesYellow: '#f59e0b'
+          },
+          fontFamily: {
+            poppins: ['Poppins', 'sans-serif'],
+            bangla: ['Baloo Da 2', 'cursive']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Poppins', 'Baloo Da 2', sans-serif;
+      background-color: #fdfbf7;
+      color: #451a03;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+    .brand-hero {
+      background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 58%, #d97706 100%);
+    }
+    .brand-pattern {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px);
+      background-size: 22px 22px;
+    }
+    .order-card {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .order-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 28px -10px rgba(185, 28, 28, 0.15);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f3ede2;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #b91c1c;
+      border-radius: 999px;
+    }
+    .pulse-badge {
+      animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.72; transform: scale(1.03); }
+    }
+    @keyframes cardPop {
+      0% { transform: scale(0.96) translateY(8px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-card {
+      animation: cardPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-cravesCream antialiased selection:bg-red-600 selection:text-white pb-16 min-h-screen flex flex-col">
+
+  <!-- TOP HEADER STATUS BAR -->
+  <div class="bg-cravesDarkRed text-white text-xs py-2 px-3 sm:px-4 font-medium shadow-inner">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-clock text-cravesYellow"></i>
+          <span>Open: <strong>5 PM – 11 PM</strong></span>
+        </span>
+        <span id="store-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white uppercase pulse-badge">OPEN</span>
+        <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 border border-white/20 text-amber-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Sync
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="https://www.instagram.com/craves_cafe.bd" target="_blank" rel="noopener" aria-label="Instagram" class="w-6 h-6 rounded-full bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex items-center justify-center text-white hover:scale-105 transition"><i class="fa-brands fa-instagram text-[10px]"></i></a>
+        <a href="https://facebook.com/craves.cafe.bd" target="_blank" rel="noopener" aria-label="Facebook" class="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center text-white hover:scale-105 transition"><i class="fa-brands fa-facebook-f text-[10px]"></i></a>
+        <a href="https://share.google/wNF9160jFUJIsU4qf" target="_blank" rel="noopener" aria-label="Google Maps" class="w-6 h-6 rounded-full bg-red-600 flex items-center justify-center text-white hover:scale-105 transition"><i class="fa-solid fa-map-location-dot text-[10px]"></i></a>
+        <a href="https://wa.me/8801540340852" target="_blank" rel="noopener" aria-label="WhatsApp" class="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center text-white hover:scale-105 transition"><i class="fa-brands fa-whatsapp text-[10px]"></i></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- STICKY NAVBAR -->
+  <nav class="sticky top-0 z-40 bg-cravesCream/95 backdrop-blur-md border-b border-red-900/10 px-3 sm:px-4 py-3 shadow-xs">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <a href="index.html" class="flex items-center gap-2.5 min-w-0 group">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-cravesRed flex items-center justify-center shadow-md overflow-hidden border border-amber-400/50 shrink-0 group-hover:scale-105 transition-transform">
+          <img src="https://i.postimg.cc/bwW4F955/craves.png" alt="CRAVES Logo" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/100x100/b91c1c/ffffff?text=C'" />
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-xl sm:text-2xl font-black tracking-wider text-cravesRed leading-none">CRAVES</h1>
+            <span class="text-[11px] font-extrabold font-bangla text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full">ক্র্যাভস্</span>
+          </div>
+          <span class="text-[11px] font-bold font-bangla text-cravesBrown/75 tracking-wide block truncate mt-0.5">মিরপুর ১০ • লাইভ অর্ডার ট্র্যাকার</span>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Ready Alert Chime Toggle Button -->
+        <button type="button" onclick="toggleReadySoundAlert()" id="ready-sound-btn" title="Notify with a chime when an order is Ready" class="bg-cravesSand hover:bg-amber-200/70 text-cravesBrown text-xs font-bold px-3 py-2 rounded-full border border-red-900/10 shadow-2xs flex items-center gap-1.5 transition">
+          <i id="ready-sound-icon" class="fa-solid fa-bell-slash text-gray-500 text-xs"></i>
+          <span id="ready-sound-text" class="hidden sm:inline">Alert: OFF</span>
+        </button>
+
+        <!-- Back to Menu / Order Button -->
+        <a href="index.html" class="bg-cravesRed hover:bg-cravesDarkRed text-white text-xs font-extrabold px-3.5 sm:px-4 py-2.5 rounded-full shadow-md shadow-red-900/20 flex items-center gap-1.5 transition active:scale-95">
+          <i class="fa-solid fa-utensils text-xs"></i>
+          <span>Menu</span>
+          <span class="hidden sm:inline font-bangla">• অর্ডার করুন</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-6xl mx-auto w-full px-3 sm:px-4 pt-4 sm:pt-6 space-y-6 flex-1">
+
+    <!-- COMPACT HERO HEADER -->
+    <header class="brand-hero text-white rounded-3xl shadow-xl overflow-hidden relative">
+      <div class="brand-pattern p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div class="space-y-2 text-center md:text-left">
+          <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span>LIVE KITCHEN QUEUE • চলমান অর্ডার</span>
+          </div>
+          <h2 class="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
+            Track Your <span class="text-cravesYellow">CRAVES</span> Order
+          </h2>
+          <p class="text-xs sm:text-sm text-red-100 max-w-xl font-bangla">
+            আপনার অর্ডারের টোকেন নম্বর (#Token) বা মোবাইল নম্বর দিয়ে নিচে সার্চ করুন এবং লাইভ আপডেট দেখুন।
+          </p>
+        </div>
+
+        <!-- Live Counters -->
+        <div class="grid grid-cols-3 gap-2.5 shrink-0">
+          <div class="bg-black/25 backdrop-blur-md border border-white/15 rounded-2xl p-3 text-center min-w-[82px]">
+            <span id="stat-pending-count" class="text-xl sm:text-2xl font-black text-cravesYellow block leading-none">0</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-red-100 mt-1 block">Pending</span>
+          </div>
+          <div class="bg-black/25 backdrop-blur-md border border-white/15 rounded-2xl p-3 text-center min-w-[82px]">
+            <span id="stat-cooking-count" class="text-xl sm:text-2xl font-black text-sky-300 block leading-none">0</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-red-100 mt-1 block">Cooking</span>
+          </div>
+          <div class="bg-black/25 backdrop-blur-md border border-white/15 rounded-2xl p-3 text-center min-w-[82px]">
+            <span id="stat-ready-count" class="text-xl sm:text-2xl font-black text-emerald-300 block leading-none">0</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-red-100 mt-1 block">Ready</span>
+          </div>
+          <div class="bg-black/25 backdrop-blur-md border border-white/15 rounded-2xl p-3 text-center min-w-[82px]">
+            <span id="stat-rejected-count" class="text-xl sm:text-2xl font-black text-rose-300 block leading-none">0</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-red-100 mt-1 block">Rejected</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- PINNED / HIGHLIGHTED URL ORDER BANNER (When opened via ?token= or ?phone=) -->
+    <div id="pinned-order-wrapper" class="hidden space-y-2.5 animate-card">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-black uppercase tracking-wider text-cravesRed flex items-center gap-1.5">
+          <i class="fa-solid fa-thumbtack"></i> Your Tracked Order • আপনার অর্ডার
+        </span>
+        <button type="button" onclick="clearPinnedFilter()" class="text-xs font-bold text-gray-500 hover:text-cravesRed underline">
+          Show All Live Orders
+        </button>
+      </div>
+      <div id="pinned-order-container" class="grid grid-cols-1 gap-4"></div>
+    </div>
+
+    <!-- SEARCH & STATUS FILTER BAR -->
+    <section class="bg-white rounded-3xl p-4 sm:p-5 border border-red-900/10 shadow-xs space-y-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-cravesBrown/50 text-sm"></i>
+          <input
+            type="text"
+            id="live-order-search"
+            oninput="onSearchInputChange()"
+            placeholder="Search by Token # (e.g. 105) or Full Phone (01XXXXXXXXX)..."
+            class="w-full pl-10 pr-9 py-2.5 bg-cravesSand/60 border border-red-900/15 rounded-2xl text-xs sm:text-sm font-bold text-cravesBrown focus:outline-none focus:border-cravesRed focus:bg-white transition"
+          />
+          <button
+            type="button"
+            id="clear-search-btn"
+            onclick="clearSearchInput()"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-cravesRed text-xs"
+            aria-label="Clear search"
+          >
+            <i class="fa-solid fa-circle-xmark text-base"></i>
+          </button>
+        </div>
+
+        <!-- Status Filter Tabs -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs font-extrabold">
+          <button type="button" onclick="setStatusFilter('active')" id="filter-btn-active" class="status-tab px-3.5 py-2 rounded-xl bg-cravesRed text-white shadow-xs whitespace-nowrap transition flex items-center gap-1.5">
+            <span>Active Orders</span>
+            <span class="font-bangla">(চলমান)</span>
+            <span id="tab-count-active" class="bg-white/20 px-1.5 py-0.2 rounded-full text-[10px] font-black">0</span>
+          </button>
+          <button type="button" onclick="setStatusFilter('rejected')" id="filter-btn-rejected" class="status-tab px-3.5 py-2 rounded-xl bg-cravesSand text-cravesBrown hover:bg-rose-100 whitespace-nowrap transition flex items-center gap-1.5">
+            <span>Rejected Orders</span>
+            <span class="font-bangla">(বাতিল)</span>
+            <span id="tab-count-rejected" class="bg-rose-100 text-rose-800 px-1.5 py-0.2 rounded-full text-[10px] font-black">0</span>
+          </button>
+          <button type="button" onclick="setStatusFilter('all')" id="filter-btn-all" class="status-tab px-3.5 py-2 rounded-xl bg-cravesSand text-cravesBrown hover:bg-amber-200/60 whitespace-nowrap transition flex items-center gap-1.5">
+            <span>All Orders</span>
+            <span class="font-bangla">(সব)</span>
+            <span id="tab-count-all" class="bg-white/80 text-cravesBrown px-1.5 py-0.2 rounded-full text-[10px] font-black">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-gray-500 pt-1 border-t border-red-900/5">
+        <span class="flex items-center gap-1.5">
+          <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+          <span>Customer phone numbers are partially masked for privacy.</span>
+        </span>
+        <span id="live-last-updated" class="font-semibold text-cravesBrown/70">Connecting...</span>
+      </div>
+    </section>
+
+    <!-- LIVE ORDERS GRID -->
+    <section aria-label="Ongoing Orders List">
+      <div id="live-orders-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Loading Skeleton -->
+        <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-red-900/10 space-y-2">
+          <i class="fa-solid fa-circle-notch fa-spin text-2xl text-cravesRed"></i>
+          <p class="text-xs font-bold text-cravesBrown">Loading live kitchen orders...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- OUTLET HELP FOOTER -->
+    <section class="bg-white p-5 rounded-3xl shadow-xs border border-red-900/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="text-center sm:text-left">
+        <h3 class="font-black text-cravesBrown text-sm sm:text-base flex items-center justify-center sm:justify-start gap-2">
+          <i class="fa-solid fa-store text-cravesRed"></i> CRAVES • Mirpur 10 Outlet
+        </h3>
+        <p class="text-xs text-gray-600 mt-0.5">
+          House 8, Road 4, Block-C, Mirpur 10, Dhaka • Helpline: <strong>+8801540340852</strong>
+        </p>
+      </div>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <a href="index.html" class="flex-1 sm:flex-initial px-4 py-2.5 bg-cravesSand hover:bg-amber-200/70 text-cravesBrown text-xs font-extrabold rounded-xl text-center transition">
+          <i class="fa-solid fa-arrow-left mr-1"></i> Back to Menu
+        </a>
+        <a href="https://wa.me/8801540340852" target="_blank" rel="noopener" class="flex-1 sm:flex-initial px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl text-center shadow-2xs transition">
+          <i class="fa-brands fa-whatsapp mr-1"></i> WhatsApp Support
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. FIREBASE INITIALIZATION (craves-pos)
+       ========================================================================= */
+    const firebaseConfig = {
+      apiKey: "AIzaSyD4TpmuCqQd21SIRZXj-15lwGHa5nC0oYE",
+      authDomain: "craves-pos.firebaseapp.com",
+      projectId: "craves-pos",
+      storageBucket: "craves-pos.firebasestorage.app",
+      messagingSenderId: "312607021789",
+      appId: "1:312607021789:web:59fc308c18a9c7b701d934",
+      measurementId: "G-P5QPYFR30C"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    /* =========================================================================
+       2. STATE, URL QUERY PARAMS & PRIVACY PHONE MASKING
+       ========================================================================= */
+    let allOrders = [];
+    let activeStatusFilter = 'active';
+    let pinnedTokenParam = null;
+    let pinnedPhoneParam = null;
+
+    let readySoundEnabled = false;
+    let sharedAudioCtx = null;
+    let isFirstSnapshot = true;
+    let knownReadyTokens = new Set();
+
+    function getLocalISODate(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getRecordISODate(record) {
+      if (record.dateISO) return record.dateISO;
+      if (record.timestamp) {
+        const d = new Date(record.timestamp);
+        if (!isNaN(d.getTime())) return getLocalISODate(d);
+      }
+      if (record.dateStr) {
+        const parts = record.dateStr.split('/');
+        if (parts.length === 3) return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    // Masks middle 4 digits of customer phone numbers publicly (e.g. 01712345678 -> 017****5678)
+    function maskPhoneNumber(phone) {
+      const raw = String(phone || '').trim();
+      if (!raw) return '';
+      const digitsOnly = raw.replace(/\D/g, '');
+      if (digitsOnly.length >= 10) {
+        return `${digitsOnly.slice(0, 3)}****${digitsOnly.slice(-4)}`;
+      }
+      if (digitsOnly.length >= 6) {
+        const front = Math.max(2, Math.floor((digitsOnly.length - 4) / 2));
+        return `${digitsOnly.slice(0, front)}****${digitsOnly.slice(front + 4)}`;
+      }
+      return raw.replace(/\d(?=\d{2})/g, '*');
+    }
+
+    function formatPublicCustomerLabel(customerStr) {
+      const str = String(customerStr || '').trim();
+      if (!str) return 'Walk-in Guest';
+      return str.replace(/(\+?\d[\d\s-]{5,}\d)/g, (match) => maskPhoneNumber(match));
+    }
+
+    function parseURLTrackingParams() {
+      const params = new URLSearchParams(window.location.search);
+      const tokenVal = params.get('token');
+      const phoneVal = params.get('phone');
+
+      if (tokenVal) {
+        pinnedTokenParam = tokenVal.replace('#', '').trim();
+        const searchInput = document.getElementById('live-order-search');
+        if (searchInput) searchInput.value = pinnedTokenParam;
+      } else if (phoneVal) {
+        pinnedPhoneParam = phoneVal.trim();
+        const searchInput = document.getElementById('live-order-search');
+        if (searchInput) searchInput.value = pinnedPhoneParam;
+      }
+      toggleClearSearchButton();
+    }
+
+    function clearPinnedFilter() {
+      pinnedTokenParam = null;
+      pinnedPhoneParam = null;
+      const searchInput = document.getElementById('live-order-search');
+      if (searchInput) searchInput.value = '';
+      toggleClearSearchButton();
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      renderLiveOrders();
+    }
+
+    /* =========================================================================
+       3. OPTIONAL READY-CHIME SOUND NOTIFICATION FOR CUSTOMERS
+       ========================================================================= */
+    function getAudioCtx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+      return sharedAudioCtx;
+    }
+
+    function playReadyChime() {
+      if (!readySoundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [
+          { freq: 587.33, start: 0.00, dur: 0.16, vol: 0.25 },
+          { freq: 880.00, start: 0.15, dur: 0.30, vol: 0.30 }
+        ];
+        notes.forEach(n => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(n.freq, now + n.start);
+          gain.gain.setValueAtTime(0.0001, now + n.start);
+          gain.gain.exponentialRampToValueAtTime(n.vol, now + n.start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + n.start);
+          osc.stop(now + n.start + n.dur + 0.03);
+        });
+        if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+      } catch (e) {}
+    }
+
+    function toggleReadySoundAlert() {
+      readySoundEnabled = !readySoundEnabled;
+      const btn = document.getElementById('ready-sound-btn');
+      const icon = document.getElementById('ready-sound-icon');
+      const text = document.getElementById('ready-sound-text');
+
+      if (readySoundEnabled) {
+        getAudioCtx();
+        playReadyChime();
+        btn.className = 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-2 rounded-full border border-emerald-300 shadow-2xs flex items-center gap-1.5 transition';
+        icon.className = 'fa-solid fa-bell text-emerald-600 text-xs';
+        text.innerText = 'Alert: ON';
+        showToast('Sound alert enabled! You will hear a chime when an order is Ready.');
+      } else {
+        btn.className = 'bg-cravesSand hover:bg-amber-200/70 text-cravesBrown text-xs font-bold px-3 py-2 rounded-full border border-red-900/10 shadow-2xs flex items-center gap-1.5 transition';
+        icon.className = 'fa-solid fa-bell-slash text-gray-500 text-xs';
+        text.innerText = 'Alert: OFF';
+        showToast('Sound alert muted.');
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-5 right-4 left-4 sm:left-auto z-50 bg-cravesBrown text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 animate-card';
+      toast.innerHTML = `<i class="fa-solid fa-circle-info text-cravesYellow"></i> <span>${msg}</span>`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2600);
+    }
+
+    /* =========================================================================
+       4. REAL-TIME FIRESTORE LISTENER & FILTERING
+       ========================================================================= */
+    function checkStoreStatus() {
+      const badge = document.getElementById('store-status-badge');
+      const hours = new Date().getHours();
+      const isOpen = hours >= 17 && hours < 23;
+      if (isOpen) {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white uppercase pulse-badge';
+        badge.innerText = 'OPEN';
+      } else {
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-600 text-white uppercase';
+        badge.innerText = 'OPENS 5 PM';
+      }
+    }
+
+    function listenToLiveOrders() {
+      db.collection('craves_orders')
+        .orderBy('token', 'desc')
+        .onSnapshot((snapshot) => {
+          allOrders = snapshot.docs.map(doc => doc.data());
+
+          const readyNow = allOrders.filter(o => o.status === 'Ready');
+          const readyTokensSet = new Set(readyNow.map(o => Number(o.token)));
+
+          if (isFirstSnapshot) {
+            knownReadyTokens = readyTokensSet;
+            isFirstSnapshot = false;
+          } else {
+            const newlyReady = readyNow.filter(o => !knownReadyTokens.has(Number(o.token)));
+            if (newlyReady.length > 0) {
+              playReadyChime();
+            }
+            knownReadyTokens = readyTokensSet;
+          }
+
+          const updatedEl = document.getElementById('live-last-updated');
+          if (updatedEl) {
+            updatedEl.innerText = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+          }
+
+          renderLiveOrders();
+        }, (err) => {
+          console.error('Live orders sync error:', err);
+          const grid = document.getElementById('live-orders-grid');
+          if (grid) {
+            grid.innerHTML = `
+              <div class="col-span-full bg-white rounded-3xl p-8 text-center border border-rose-200 space-y-2">
+                <i class="fa-solid fa-wifi text-2xl text-rose-500"></i>
+                <p class="text-xs font-extrabold text-cravesBrown">Unable to connect to live kitchen feed.</p>
+                <p class="text-[11px] text-gray-500">Please check your internet connection and refresh.</p>
+              </div>
+            `;
+          }
+        });
+    }
+
+    function isRecentlyServedToday(order) {
+      if (order.status !== 'Served') return false;
+      const todayISO = getLocalISODate(new Date());
+      if (getRecordISODate(order) !== todayISO) return false;
+      if (!order.timestamp) return true;
+      const ageMinutes = (Date.now() - new Date(order.timestamp).getTime()) / 60000;
+      return ageMinutes <= 25;
+    }
+
+    function setStatusFilter(status) {
+      activeStatusFilter = status;
+      document.querySelectorAll('.status-tab').forEach(btn => {
+        btn.className = 'status-tab px-3.5 py-2 rounded-xl bg-cravesSand text-cravesBrown hover:bg-amber-200/60 whitespace-nowrap transition flex items-center gap-1.5';
+      });
+      const activeBtn = document.getElementById(`filter-btn-${status}`);
+      if (activeBtn) {
+        activeBtn.className = status === 'rejected'
+          ? 'status-tab px-3.5 py-2 rounded-xl bg-rose-700 text-white shadow-xs whitespace-nowrap transition flex items-center gap-1.5'
+          : 'status-tab px-3.5 py-2 rounded-xl bg-cravesRed text-white shadow-xs whitespace-nowrap transition flex items-center gap-1.5';
+      }
+      renderLiveOrders();
+    }
+
+    function onSearchInputChange() {
+      toggleClearSearchButton();
+      renderLiveOrders();
+    }
+
+    function toggleClearSearchButton() {
+      const val = (document.getElementById('live-order-search')?.value || '').trim();
+      const btn = document.getElementById('clear-search-btn');
+      if (btn) {
+        if (val.length > 0) btn.classList.remove('hidden');
+        else btn.classList.add('hidden');
+      }
+    }
+
+    function clearSearchInput() {
+      const input = document.getElementById('live-order-search');
+      if (input) input.value = '';
+      pinnedTokenParam = null;
+      pinnedPhoneParam = null;
+      toggleClearSearchButton();
+      renderLiveOrders();
+    }
+
+    function getRejectionReasonText(order) {
+      return (
+        order.rejectionReason ||
+        order.rejectReason ||
+        order.cancelReason ||
+        order.declineReason ||
+        order.adminNote ||
+        order.note ||
+        ''
+      ).toString().trim();
+    }
+
+    function buildOrderCardHTML(order, isPinned = false) {
+      const st = order.status || 'Pending Approval';
+      const isRejected = st === 'Rejected';
+      const isReady = st === 'Ready';
+      const isPaid = order.paymentStatus === 'Paid';
+      const publicCustomer = formatPublicCustomerText(order.customer || '');
+      const rejectionReason = isRejected ? getRejectionReasonText(order) : '';
+
+      let step = 1;
+      if (st === 'Preparing') step = 2;
+      else if (st === 'Ready') step = 3;
+      else if (st === 'Served') step = 4;
+
+      let badgeClass = 'bg-amber-100 text-amber-800 border-amber-300';
+      let badgeLabel = 'Pending • অপেক্ষমাণ';
+      if (st === 'Preparing') {
+        badgeClass = 'bg-sky-100 text-sky-800 border-sky-300';
+        badgeLabel = 'Cooking • রান্না হচ্ছে';
+      } else if (st === 'Ready') {
+        badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300 pulse-badge';
+        badgeLabel = 'Ready • প্রস্তুত';
+      } else if (st === 'Served') {
+        badgeClass = 'bg-gray-100 text-gray-700 border-gray-300';
+        badgeLabel = 'Served • সম্পন্ন';
+      } else if (isRejected) {
+        badgeClass = 'bg-rose-100 text-rose-800 border-rose-300';
+        badgeLabel = 'Rejected • বাতিল';
+      }
+
+      const readyCelebrationBanner = isReady ? `
+        <div class="p-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-between gap-2 shadow-xs">
+          <span class="font-bangla flex items-center gap-2">
+            <i class="fa-solid fa-bell-concierge text-cravesYellow text-sm"></i>
+            <span>আপনার অর্ডার প্রস্তুত! কাউন্টার থেকে সংগ্রহ করুন</span>
+          </span>
+          <span class="text-[10px] uppercase bg-white/20 px-2 py-0.5 rounded-full shrink-0">READY</span>
+        </div>
+      ` : '';
+
+      const stepperHtml = isRejected ? `
+        <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+          <div class="font-extrabold text-rose-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-xmark"></i>
+            <span>Order Rejected by Kitchen • অর্ডারটি বাতিল করা হয়েছে</span>
+          </div>
+          <p class="text-[11px] text-rose-700 font-bangla">
+            ${rejectionReason
+              ? `কারণ / Note: <strong>${rejectionReason}</strong>`
+              : 'এই অর্ডারটি গ্রহণ করা সম্ভব হয়নি। বিস্তারিত জানতে <strong>+8801540340852</strong> নম্বরে যোগাযোগ করুন।'}
+          </p>
+        </div>
+      ` : `
+        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px] font-extrabold">
+          <div class="p-2 rounded-xl border transition ${step >= 1 ? (step === 1 ? 'bg-amber-100 border-amber-400 text-amber-950 ring-2 ring-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900') : 'bg-gray-50 border-gray-200 text-gray-400'}">
+            <div>1. Pending</div>
+            <div class="font-bangla text-[9px] font-semibold">অপেক্ষমাণ</div>
+          </div>
+          <div class="p-2 rounded-xl border transition ${step >= 2 ? (step === 2 ? 'bg-sky-100 border-sky-400 text-sky-950 ring-2 ring-sky-200' : 'bg-sky-50 border-sky-200 text-sky-900') : 'bg-gray-50 border-gray-200 text-gray-400'}">
+            <div>2. Cooking</div>
+            <div class="font-bangla text-[9px] font-semibold">রান্না হচ্ছে</div>
+          </div>
+          <div class="p-2 rounded-xl border transition ${step >= 3 ? (step === 3 ? 'bg-emerald-100 border-emerald-500 text-emerald-950 ring-2 ring-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900') : 'bg-gray-50 border-gray-200 text-gray-400'}">
+            <div>3. Ready</div>
+            <div class="font-bangla text-[9px] font-semibold">প্রস্তুত</div>
+          </div>
+          <div class="p-2 rounded-xl border transition ${step >= 4 ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-gray-50 border-gray-200 text-gray-400'}">
+            <div>4. Served</div>
+            <div class="font-bangla text-[9px] font-semibold">সম্পন্ন</div>
+          </div>
+        </div>
+      `;
+
+      const cardHighlightClass = isPinned
+        ? 'border-2 border-cravesRed ring-4 ring-red-900/10 shadow-lg'
+        : (isRejected
+            ? 'border-2 border-rose-300 shadow-xs'
+            : (isReady ? 'border-2 border-emerald-400 shadow-md' : 'border border-red-900/15 shadow-xs'));
+
+      const tokenBadgeClass = isRejected ? 'bg-rose-700 text-white' : 'bg-cravesRed text-white';
+
+      return `
+        <article class="order-card animate-card bg-white rounded-3xl p-4 sm:p-5 ${cardHighlightClass} space-y-3.5 flex flex-col justify-between">
+          <div class="space-y-3">
+            <!-- Header Row -->
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="${tokenBadgeClass} text-sm sm:text-base font-black px-3 py-0.5 rounded-xl shadow-2xs">
+                    TOKEN #${order.token}
+                  </span>
+                  <span class="text-[11px] font-extrabold bg-cravesSand text-cravesBrown px-2.5 py-0.5 rounded-full">
+                    ${order.channel || 'Order'}
+                  </span>
+                </div>
+                <p class="text-[11px] text-gray-500 font-medium mt-1.5">
+                  <i class="fa-regular fa-clock mr-1"></i>${order.dateStr || ''} • ${order.timeStr || ''} • <strong class="text-cravesBrown">${publicCustomer}</strong>
+                </p>
+              </div>
+
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border ${badgeClass} text-right shrink-0">
+                ${badgeLabel}
+              </span>
+            </div>
+
+            ${readyCelebrationBanner}
+            ${stepperHtml}
+          </div>
+
+          <!-- Items Summary & Total -->
+          <div class="bg-cravesCream rounded-2xl p-3 border border-red-900/10 space-y-1.5 text-xs">
+            ${(order.items || []).map(it => `
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-cravesBrown">
+                  <span class="text-cravesRed font-black">${it.qty}x</span> ${it.name}
+                  ${it.bengali ? `<span class="font-bangla text-cravesRed/85">(${it.bengali})</span>` : ''}
+                  ${it.variantName ? `<span class="text-[10px] bg-cravesSand px-1.5 py-0.2 rounded font-semibold">${it.variantName}</span>` : ''}
+                </span>
+                <span class="font-extrabold text-gray-700 shrink-0">৳${(Number(it.unitPrice) || 0) * (Number(it.qty) || 1)}</span>
+              </div>
+            `).join('')}
+
+            <div class="pt-2 mt-1.5 border-t border-red-900/10 flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+                <span class="px-2 py-0.5 rounded-md ${isRejected ? 'bg-rose-100 text-rose-800' : (isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}">
+                  ${isRejected ? 'Rejected' : (isPaid ? 'Paid' : 'Due')}
+                </span>
+                <span class="text-gray-500 font-semibold">${order.payment || 'Cash'}</span>
+              </span>
+              <span class="text-sm sm:text-base font-black text-cravesRed">Total: ৳${order.total || 0}</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderLiveOrders() {
+      const grid = document.getElementById('live-orders-grid');
+      const pinnedWrapper = document.getElementById('pinned-order-wrapper');
+      const pinnedContainer = document.getElementById('pinned-order-container');
+      if (!grid) return;
+
+      const todayISO = getLocalISODate(new Date());
+      const query = (document.getElementById('live-order-search')?.value || '').trim().toLowerCase();
+
+      // Today's active orders + recently served orders within 25 minutes
+      const activeTodayPool = allOrders.filter(o => {
+        if (o.status === 'Rejected') return false;
+        const isToday = getRecordISODate(o) === todayISO;
+        if (o.status === 'Served') return isRecentlyServedToday(o);
+        return isToday || o.status === 'Pending Approval' || o.status === 'Preparing' || o.status === 'Ready';
+      });
+
+      // Rejected orders (prioritize today's rejected orders, or all rejected orders when searching/pinned)
+      const rejectedTodayPool = allOrders.filter(o => o.status === 'Rejected' && getRecordISODate(o) === todayISO);
+      const rejectedPool = query || pinnedTokenParam || pinnedPhoneParam
+        ? allOrders.filter(o => o.status === 'Rejected')
+        : (rejectedTodayPool.length > 0 ? rejectedTodayPool : allOrders.filter(o => o.status === 'Rejected'));
+
+      const allTodayPool = [...activeTodayPool, ...rejectedTodayPool].sort((a, b) => (Number(b.token) || 0) - (Number(a.token) || 0));
+
+      // Update Hero Counters & Filter Tab Badges
+      document.getElementById('stat-pending-count').innerText = activeTodayPool.filter(o => o.status === 'Pending Approval').length;
+      document.getElementById('stat-cooking-count').innerText = activeTodayPool.filter(o => o.status === 'Preparing').length;
+      document.getElementById('stat-ready-count').innerText = activeTodayPool.filter(o => o.status === 'Ready').length;
+      document.getElementById('stat-rejected-count').innerText = rejectedPool.length;
+
+      document.getElementById('tab-count-active').innerText = activeTodayPool.length;
+      document.getElementById('tab-count-rejected').innerText = rejectedPool.length;
+      document.getElementById('tab-count-all').innerText = allTodayPool.length;
+
+      // Check URL Pinned Order (?token= or ?phone=)
+      if (pinnedTokenParam || pinnedPhoneParam) {
+        const pinnedMatches = allOrders.filter(o => {
+          if (pinnedTokenParam && String(o.token) === pinnedTokenParam) return true;
+          if (pinnedPhoneParam && (o.customer || '').toLowerCase().includes(pinnedPhoneParam.toLowerCase())) return true;
+          return false;
+        });
+
+        if (pinnedMatches.length > 0 && pinnedWrapper && pinnedContainer) {
+          pinnedWrapper.classList.remove('hidden');
+          pinnedContainer.innerHTML = pinnedMatches.map(o => buildOrderCardHTML(o, true)).join('');
+        } else if (pinnedWrapper) {
+          pinnedWrapper.classList.add('hidden');
+        }
+      } else if (pinnedWrapper) {
+        pinnedWrapper.classList.add('hidden');
+      }
+
+      // Base pool for selected filter tab; when searching, search across allOrders so a rejected token/phone is immediately findable
+      let basePool = activeTodayPool;
+      if (query) {
+        basePool = activeStatusFilter === 'rejected'
+          ? allOrders.filter(o => o.status === 'Rejected')
+          : (activeStatusFilter === 'all' ? allOrders : allOrders.filter(o => o.status !== 'Rejected'));
+      } else if (activeStatusFilter === 'rejected') {
+        basePool = rejectedPool;
+      } else if (activeStatusFilter === 'all') {
+        basePool = allTodayPool;
+      }
+
+      const filteredOrders = basePool.filter(o => {
+        if (!query) return true;
+        const cleanQuery = query.replace('#', '');
+        const tokenMatch = String(o.token) === cleanQuery || String(o.token).includes(cleanQuery);
+        const customerMatch = (o.customer || '').toLowerCase().includes(query);
+        const reasonMatch = getRejectionReasonText(o).toLowerCase().includes(query);
+        const itemMatch = (o.items || []).some(it => (it.name || '').toLowerCase().includes(query) || (it.bengali || '').includes(query));
+        return tokenMatch || customerMatch || reasonMatch || itemMatch;
+      });
+
+      if (filteredOrders.length === 0) {
+        const isRejectedTab = activeStatusFilter === 'rejected';
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-dashed border-red-900/20 space-y-2">
+            <i class="fa-solid ${isRejectedTab ? 'fa-circle-check text-emerald-500/70' : 'fa-mug-hot text-cravesRed/40'} text-3xl"></i>
+            <p class="text-sm font-black text-cravesBrown">
+              ${isRejectedTab ? 'No rejected orders found' : 'No matching live orders right now'}
+            </p>
+            <p class="text-xs text-gray-500 font-bangla max-w-md mx-auto">
+              ${isRejectedTab
+                ? 'এই মুহূর্তে কোনো বাতিলকৃত (Rejected) অর্ডার নেই।'
+                : 'এই মুহূর্তে কোনো চলমান অর্ডার পাওয়া যায়নি। নতুন অর্ডার করতে নিচের বাটনে চাপুন।'}
+            </p>
+            <div class="pt-2">
+              <a href="index.html" class="inline-flex items-center gap-2 px-5 py-2.5 bg-cravesRed hover:bg-cravesDarkRed text-white rounded-2xl text-xs font-extrabold shadow-md transition">
+                <i class="fa-solid fa-utensils"></i> Order Food Now • অর্ডার করুন
+              </a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filteredOrders.map(order => buildOrderCardHTML(order, false)).join('');
+    }
+
+    // Boot Live Order Tracker
+    parseURLTrackingParams();
+    setStatusFilter('active');
+    checkStoreStatus();
+    listenToLiveOrders();
+  </script>
+</body>
+</html>
